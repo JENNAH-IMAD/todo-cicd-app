@@ -1,126 +1,159 @@
-# ✅ Todo CI/CD App
+<div align="center">
 
-Application Todo minimaliste construite avec **React** et livrée automatiquement grâce à une chaîne **Docker + GitHub Actions**.  
-Objectif : démontrer un flux complet « dev → test → build → push → (déploiement simulé) ».
+# Todo CI/CD App
+
+**Application React de gestion de tâches, conteneurisée avec Docker et livrée par un pipeline GitHub Actions avec versionnement automatique**
+
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Jest](https://img.shields.io/badge/Tests-Jest_%2B_RTL-C21325?logo=jest&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-multi--stage-2496ED?logo=docker&logoColor=white)
+![Nginx](https://img.shields.io/badge/Nginx-alpine-009639?logo=nginx&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/CI%2FCD-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
+
+<br>
+
+<img src="docs/screenshots/liste-taches.jpg" alt="Liste de tâches avec une tâche terminée" width="100%">
+
+</div>
 
 ---
 
-## 🧱 Stack & fonctionnalités
+## Sommaire
 
-| Domaine | Technologies | Détails |
-| --- | --- | --- |
-| Front | React 18, CRA | Liste de tâches simple, tests Jest/RTL |
-| Qualité | Jest, react-testing-library | Couverture exportée dans la CI |
-| Packaging | Docker multi-stage, docker-compose | Build Node → serve statique via Nginx |
-| CI/CD | GitHub Actions (`.github/workflows/ci-cd.yml`) | Jobs Tests → Build → Deploy (mock) |
-| Registry | Docker Hub (`bluekayn11/todo-cicd-app`) | Image poussée depuis la CI |
+- [Présentation](#présentation)
+- [Aperçu](#aperçu)
+- [Fonctionnalités](#fonctionnalités)
+- [Stack technique](#stack-technique)
+- [Installation et lancement](#installation-et-lancement)
+- [Pipeline CI/CD](#pipeline-cicd)
+- [Structure du projet](#structure-du-projet)
+- [Auteur](#auteur)
 
 ---
 
-## 🚀 Getting Started
+## Présentation
 
-### Prérequis
-- Node.js 18+
-- npm 9+
-- Docker & Docker Compose (fortement conseillés)
-- Compte Docker Hub + PAT si vous poussez l’image
+Ce projet sert de support à une chaîne DevOps complète autour d’une petite application React : tests unitaires, build Docker multi-stage servi par Nginx, publication sur Docker Hub et numéro de version incrémenté à chaque push sur `main`.
 
-### 1. Cloner et installer
+---
+
+## Aperçu
+
+| Liste vide | Tâches en cours et terminées |
+| :---: | :---: |
+| <img src="docs/screenshots/accueil-vide.jpg" alt="Application sans tâche" width="100%"> | <img src="docs/screenshots/liste-taches.jpg" alt="Liste de trois tâches" width="100%"> |
+
+---
+
+## Fonctionnalités
+
+- Ajout d’une tâche avec le bouton **Ajouter** ou la touche Entrée.
+- Case à cocher pour marquer une tâche comme terminée (texte barré).
+- Suppression d’une tâche.
+- Compteur du total et des tâches terminées.
+- 4 tests unitaires (affichage du titre, champ de saisie, ajout d’une tâche, message de liste vide).
+
+---
+
+## Stack technique
+
+| Domaine | Outils |
+| --- | --- |
+| Application | React 19, Create React App (`react-scripts` 5) |
+| Tests | Jest, React Testing Library |
+| Conteneur | Docker multi-stage (Node 18 Alpine → Nginx Alpine), Docker Compose |
+| CI/CD | GitHub Actions, Docker Buildx, Docker Hub |
+| Déploiement local | Script PowerShell `deploy.ps1` |
+
+---
+
+## Installation et lancement
+
+### Avec Node.js
+
+**Prérequis :** Node.js 18 ou plus récent.
+
 ```bash
-git clone https://github.com/<votre-compte>/todo-cicd-app.git
+git clone https://github.com/JENNAH-IMAD/todo-cicd-app.git
 cd todo-cicd-app
-npm ci
-```
-
-### 2. Lancer en mode développement
-```bash
+npm install
 npm start
 ```
-Application disponible sur `http://localhost:3000`.
 
-### 3. Lancer les tests
+L’application est disponible sur **http://localhost:3000**.
+
+Lancer les tests :
+
 ```bash
 npm test -- --watchAll=false
 ```
 
-### 4. Construire la version production
+### Avec Docker Compose
+
 ```bash
-npm run build
+docker compose up -d --build
+```
+
+L’application est servie par Nginx sur **http://localhost:8060**. Pour l’arrêter : `docker compose down`.
+
+### Depuis l’image Docker Hub
+
+```bash
+docker run -d -p 8060:80 --name todo-app bluekayn11/todocicd:latest
+```
+
+### Script PowerShell (Windows)
+
+`deploy.ps1` nettoie les anciens conteneurs et images, récupère la version de `version.txt`, télécharge l’image correspondante et lance le conteneur sur le port 8060.
+
+```powershell
+./deploy.ps1
 ```
 
 ---
 
-## 🐳 Exécuter via Docker
+## Pipeline CI/CD
 
-### Build & run directs
-```bash
-docker build -t todo-cicd-app .
-docker run -d -p 3000:80 --name todo-cicd-app todo-cicd-app
+Le workflow `.github/workflows/ci-cd.yml` se déclenche sur chaque push ou pull request vers `main`, ou manuellement.
+
+```mermaid
+flowchart LR
+    A[Push sur main] --> B[Tests Jest<br>+ couverture]
+    B --> C[Version +1<br>version.txt]
+    C --> D[Build Docker<br>Buildx]
+    D --> E[Push Docker Hub<br>vN et latest]
+    E --> F[Tag Git vN]
+    F --> G[Résumé du déploiement]
 ```
-Visitez `http://localhost:3000`.
 
-### Avec docker-compose
-```bash
-docker-compose up --build
-```
-Le fichier `docker-compose.yml` crée le container `todo-cicd-app` et mappe `3000 -> 80`.
-
----
-
-## 🔁 Pipeline CI/CD (GitHub Actions)
-
-Fichier : `.github/workflows/ci-cd.yml`
-
-1. **Tests**  
-   - `npm ci`, `npm test -- --coverage --watchAll=false`  
-   - Upload du rapport de couverture (`actions/upload-artifact@v4`)
-2. **Build**  
-   - Login Docker Hub (`docker/login-action@v2`)  
-   - Génération des tags via `docker/metadata-action@v4`  
-   - `docker/build-push-action@v4` pour pousser `bluekayn11/todo-cicd-app`
-3. **Deploy (simulation)**  
-   - Message de réussite + rappel des étapes à adapter (SSH, Kubernetes, etc.)
-
-### Secrets requis
-| Clé | Description |
+| Job | Étapes |
 | --- | --- |
-| `DOCKER_USERNAME` | Votre identifiant Docker Hub |
-| `DOCKER_PASSWORD` | Personal Access Token Docker Hub |
+| **Tests unitaires** | `npm ci`, `npm test` avec couverture, rapport publié en artefact |
+| **Build Docker avec versioning** | Lecture et incrément de `version.txt`, commit du nouveau numéro, build et push de `bluekayn11/todocicd:vN` et `:latest`, création du tag Git `vN` |
+| **Déploiement** | Affiche l’image publiée et la commande `docker run` à utiliser |
 
-Ajoutez-les dans **Repo → Settings → Secrets and variables → Actions**.
-
----
-
-## 📦 Scripts npm disponibles
-| Commande | Description |
-| --- | --- |
-| `npm start` | Mode développement (CRA) |
-| `npm test -- --watchAll=false` | Tests unitaires en mode CI |
-| `npm run build` | Build production (dossier `build/`) |
-| `npm run eject` | ⚠️ Action irréversible pour personnaliser CRA |
+**Secrets à configurer** dans le dépôt : `DOCKER_USERNAME` et `DOCKER_PASSWORD` (jeton d’accès Docker Hub).
 
 ---
 
-## 📑 Notes supplémentaires
-- `Dockerfile` utilise deux étapes : build Node → serve Nginx.
-- `docker-compose.yml` expose l’app sur `http://localhost:3000`.
-- `deploy.ps1` fournit un exemple de déploiement PowerShell si besoin.
-- `version.txt` peut servir pour tracer les releases / tags Docker.
+## Structure du projet
+
+```text
+todo-cicd-app/
+├── .github/workflows/ci-cd.yml  # Pipeline tests → build → push → tag
+├── public/                      # index.html, manifest
+├── src/
+│   ├── App.js                   # Composant principal de la liste
+│   ├── App.css                  # Styles
+│   └── App.test.js              # Tests unitaires
+├── Dockerfile                   # Build Node puis service Nginx
+├── docker-compose.yml           # Conteneur local sur le port 8060
+├── deploy.ps1                   # Déploiement local versionné
+└── version.txt                  # Numéro de version courant
+```
 
 ---
 
-## 🤝 Contribution
-1. Fork du repo
-2. Créer une branche `feat/xxx`
-3. Commit + push
-4. Ouvrir une Pull Request (les tests CI se lancent automatiquement)
+## Auteur
 
----
-
-## 📄 Licence
-Projet éducatif.
-
----
-
-Happy shipping! 🚀
-
+**Imad Jennah** · [GitHub](https://github.com/JENNAH-IMAD) · [LinkedIn](https://www.linkedin.com/in/imad-jennah/)
